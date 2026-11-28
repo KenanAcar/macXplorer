@@ -1,8 +1,71 @@
 # macXplorer
 
+[English](#english) · [Türkçe](#türkçe)
+
+<a id="english"></a>
+
+## English
+
+A Total Commander-style, dual-pane file manager for macOS (Swift + AppKit, no dependencies).
+
+### Build
+
+```bash
+./build.sh            # creates build/macXplorer.app
+./build.sh --install  # also copies it to /Applications
+```
+
+Xcode Command Line Tools are all you need.
+
+### Shortcuts
+
+| Key | Action |
+|---|---|
+| **⌘R** | Copy selected items from the left pane to the right pane |
+| **⌘L** | Copy selected items from the right pane to the left pane |
+| **⌘T** | Open Terminal in the active pane's folder |
+| Tab | Switch between panes |
+| Enter / double-click | Enter folder / open file |
+| ⌫ | Parent folder |
+| ⌘H | Go to home folder (like `cd ~`) |
+| Space | Quick Look preview; use the arrow keys to browse while it is open |
+| F5 / F6 | Copy / move from the active pane to the other one |
+| F7 | New folder |
+| F2 | Rename |
+| F8 or ⌘⌫ | Move to Trash |
+| ⌘C / ⌘V | Copy / paste files (Finder-compatible) |
+| ⌘⇧. | Show/hide hidden files |
+| ⌘U | Swap panes |
+| ⌘E | Point the other pane to the same folder |
+| ⌘1 / ⌘2 | Focus left / right pane |
+| ⌃R | Refresh |
+| ⌘⇧R | Reveal in Finder |
+| Typing a letter | Jump to the file starting with that letter |
+
+Drag and drop works between panes and with Finder. Pane paths are remembered across launches.
+You can type a path into the path bar and press Enter (`~` is supported).
+
+> On a Mac keyboard, F keys are pressed together with `fn` (or enable standard function keys in System Settings → Keyboard).
+
+### iTerm instead of Terminal
+
+```bash
+defaults write app.macxplorer terminalBundleID com.googlecode.iterm2
+```
+
+### License
+
+[MIT](LICENSE) — copy it, change it, sell it, do whatever you like. The only condition: keep the license and copyright notice with the code.
+
+---
+
+<a id="türkçe"></a>
+
+## Türkçe
+
 Total Commander tarzı, çift panelli macOS dosya yöneticisi (Swift + AppKit, bağımlılık yok).
 
-## Derleme
+### Derleme
 
 ```bash
 ./build.sh            # build/macXplorer.app oluşturur
@@ -11,7 +74,7 @@ Total Commander tarzı, çift panelli macOS dosya yöneticisi (Swift + AppKit, b
 
 Sadece Xcode Command Line Tools yeterli.
 
-## Kısayollar
+### Kısayollar
 
 | Tuş | İşlem |
 |---|---|
@@ -41,12 +104,12 @@ Yol çubuğuna elle yol yazıp Enter'a basabilirsiniz (`~` desteklenir).
 
 > F tuşları Mac klavyede `fn` ile birlikte basılır (ya da Sistem Ayarları → Klavye'den standart F tuşlarını açın).
 
-## Terminal yerine iTerm
+### Terminal yerine iTerm
 
 ```bash
 defaults write app.macxplorer terminalBundleID com.googlecode.iterm2
 ```
 
-## Lisans
+### Lisans
 
 [MIT](LICENSE) — kopyalayın, değiştirin, satın, ne isterseniz yapın. Tek şart: lisans ve telif satırı kodla birlikte kalsın.
