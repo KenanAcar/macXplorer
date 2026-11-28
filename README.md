@@ -21,6 +21,8 @@ Sadece Xcode Command Line Tools yeterli.
 | Tab | Paneller arası geçiş |
 | Enter / çift tık | Klasöre gir / dosyayı aç |
 | ⌫ | Üst klasör |
+| ⌘H | Ana klasöre git (`cd ~` gibi) |
+| Boşluk | Hızlı Bakış (Quick Look) önizleme; açıkken oklarla gezinebilirsiniz |
 | F5 / F6 | Aktif panelden karşıya kopyala / taşı |
 | F7 | Yeni klasör |
 | F2 | Yeniden adlandır |
@@ -44,3 +46,7 @@ Yol çubuğuna elle yol yazıp Enter'a basabilirsiniz (`~` desteklenir).
 ```bash
 defaults write app.macxplorer terminalBundleID com.googlecode.iterm2
 ```
+
+## Lisans
+
+[MIT](LICENSE) — kopyalayın, değiştirin, satın, ne isterseniz yapın. Tek şart: lisans ve telif satırı kodla birlikte kalsın.

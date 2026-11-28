@@ -1,4 +1,5 @@
 import AppKit
+import Quartz
 
 enum PanelSide: String { case left, right }
 
@@ -8,12 +9,74 @@ protocol PanelHost: AnyObject {
     func panel(_ panel: PanelViewController, receivedFiles urls: [URL])
 }
 
-/// Table view with Total Commander style keys: Enter opens, Backspace goes up, Tab switches panels.
-final class FileTableView: NSTableView {
+/// Table view with Total Commander style keys: Enter opens, Backspace goes up, Tab switches panels,
+/// Space toggles Quick Look.
+final class FileTableView: NSTableView, QLPreviewPanelDataSource, QLPreviewPanelDelegate {
     var onFocus: (() -> Void)?
     var onEnter: (() -> Void)?
     var onBackspace: (() -> Void)?
     var onTab: (() -> Void)?
+    /// Files to show in Quick Look (selection, or the focused row).
+    var previewURLs: (() -> [URL])?
+    private var previewItems: [URL] = []
+
+    // MARK: Quick Look
+
+    func togglePreview() {
+        guard let panel = QLPreviewPanel.shared() else { return }
+        if QLPreviewPanel.sharedPreviewPanelExists() && panel.isVisible {
+            panel.orderOut(nil)
+        } else {
+            guard !(previewURLs?() ?? []).isEmpty else { NSSound.beep(); return }
+            panel.makeKeyAndOrderFront(nil)
+        }
+    }
+
+    /// Call when the selection changes so an open preview follows the cursor.
+    func refreshPreview() {
+        guard QLPreviewPanel.sharedPreviewPanelExists(), let panel = QLPreviewPanel.shared(),
+              panel.isVisible, panel.dataSource === self else { return }
+        previewItems = previewURLs?() ?? []
+        panel.reloadData()
+    }
+
+    override func acceptsPreviewPanelControl(_ panel: QLPreviewPanel!) -> Bool { true }
+
+    override func beginPreviewPanelControl(_ panel: QLPreviewPanel!) {
+        previewItems = previewURLs?() ?? []
+        panel.dataSource = self
+        panel.delegate = self
+    }
+
+    override func endPreviewPanelControl(_ panel: QLPreviewPanel!) {
+        panel.dataSource = nil
+        panel.delegate = nil
+    }
+
+    func numberOfPreviewItems(in panel: QLPreviewPanel!) -> Int { previewItems.count }
+
+    func previewPanel(_ panel: QLPreviewPanel!, previewItemAt index: Int) -> QLPreviewItem! {
+        previewItems[index] as NSURL
+    }
+
+    /// Arrow keys / Space pressed while the preview is focused go to the file list.
+    func previewPanel(_ panel: QLPreviewPanel!, handle event: NSEvent!) -> Bool {
+        guard event.type == .keyDown else { return false }
+        keyDown(with: event)
+        return true
+    }
+
+    /// Zoom animation from the row's icon.
+    func previewPanel(_ panel: QLPreviewPanel!, sourceFrameOnScreenFor item: QLPreviewItem!) -> NSRect {
+        guard let url = item as? URL ?? (item as? NSURL) as URL?,
+              let ds = dataSource as? PanelViewController,
+              let row = ds.items.firstIndex(where: { $0.url == url }),
+              let window else { return .zero }
+        var r = rect(ofRow: row)
+        r.size.width = 20
+        guard visibleRect.intersects(r) else { return .zero }
+        return window.convertToScreen(convert(r, to: nil))
+    }
 
     override func becomeFirstResponder() -> Bool {
         let ok = super.becomeFirstResponder()
@@ -28,6 +91,7 @@ final class FileTableView: NSTableView {
         case 36 where mods.isEmpty, 76 where mods.isEmpty: onEnter?(); return
         case 51 where mods.isEmpty: onBackspace?(); return
         case 48 where mods.isEmpty || mods == .shift: onTab?(); return
+        case 49 where mods.isEmpty: togglePreview(); return
         default: break
         }
         super.keyDown(with: event)
@@ -135,6 +199,12 @@ final class PanelViewController: NSViewController, NSTableViewDataSource, NSTabl
         tableView.onEnter = { [weak self] in self?.openSelection() }
         tableView.onBackspace = { [weak self] in self?.goUp() }
         tableView.onTab = { [weak self] in self.map { $0.host?.panelRequestsSwitch($0) } }
+        tableView.previewURLs = { [weak self] in
+            guard let self else { return [] }
+            let sel = self.selectedURLs
+            if !sel.isEmpty { return sel }
+            return self.focusedItem.flatMap { $0.isParent ? nil : [$0.url] } ?? []
+        }
 
         scrollView.translatesAutoresizingMaskIntoConstraints = false
         scrollView.documentView = tableView
@@ -485,7 +555,10 @@ final class PanelViewController: NSViewController, NSTableViewDataSource, NSTabl
         return cell
     }
 
-    func tableViewSelectionDidChange(_ notification: Notification) { updateStatus() }
+    func tableViewSelectionDidChange(_ notification: Notification) {
+        updateStatus()
+        tableView.refreshPreview()
+    }
 
     func tableView(_ tableView: NSTableView, sortDescriptorsDidChange oldDescriptors: [NSSortDescriptor]) {
         guard let d = tableView.sortDescriptors.first, let key = d.key else { return }

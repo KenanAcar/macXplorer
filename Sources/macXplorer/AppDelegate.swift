@@ -39,7 +39,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         main.addItem(menu("macXplorer", [
             item("macXplorer Hakkında", #selector(NSApplication.orderFrontStandardAboutPanel(_:))),
             .separator(),
-            item("macXplorer'ı Gizle", #selector(NSApplication.hide(_:)), "h"),
+            item("macXplorer'ı Gizle", #selector(NSApplication.hide(_:)), "h", [.command, .shift]),
             item("Diğerlerini Gizle", #selector(NSApplication.hideOtherApplications(_:)), "h", [.command, .option]),
             .separator(),
             item("macXplorer'dan Çık", #selector(NSApplication.terminate(_:)), "q"),
@@ -85,7 +85,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         main.addItem(menu("Git", [
             item("Üst Klasör", #selector(MainWindowController.goUp(_:)), fkey(NSUpArrowFunctionKey)),
-            item("Ana Klasör", #selector(MainWindowController.goHome(_:)), "h", [.command, .shift]),
+            item("Ana Klasör", #selector(MainWindowController.goHome(_:)), "h"),
         ]))
 
         let windowMenu = menu("Pencere", [
