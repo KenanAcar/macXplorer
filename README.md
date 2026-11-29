@@ -16,6 +16,7 @@ A Total Commander-style, dual-pane file manager for macOS (Swift + AppKit, no de
 ./build.sh              # creates build/macXplorer.app for this Mac's architecture (detected automatically)
 ./build.sh --universal  # one app for both Apple Silicon and Intel
 ./build.sh --install    # also copies it to /Applications (can be combined with --universal)
+./deploy_pack.sh        # builds and zips it for a GitHub release: build/macXplorer-<version>-<arch>.zip (accepts --universal)
 ```
 
 Xcode Command Line Tools are all you need.
@@ -89,6 +90,7 @@ Total Commander tarzı, çift panelli macOS dosya yöneticisi (Swift + AppKit, b
 ./build.sh              # bu Mac'in mimarisi için build/macXplorer.app oluşturur (otomatik algılanır)
 ./build.sh --universal  # Apple Silicon ve Intel'de çalışan tek uygulama
 ./build.sh --install    # ayrıca /Applications'a kopyalar (--universal ile birlikte kullanılabilir)
+./deploy_pack.sh        # derleyip GitHub release için zipler: build/macXplorer-<sürüm>-<mimari>.zip (--universal alır)
 ```
 
 Sadece Xcode Command Line Tools yeterli.
