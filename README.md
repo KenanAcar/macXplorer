@@ -35,6 +35,7 @@ Xcode Command Line Tools are all you need.
 | F8 or ⌘⌫ | Move to Trash |
 | ⌘C / ⌘V | Copy / paste files (Finder-compatible) |
 | ⌘⇧. | Show/hide hidden files |
+| **⌘D** | Disk usage dashboard for the active pane's folder (largest items, files over 5 GB, Application Support, Android images) |
 | ⌘U | Swap panes |
 | ⌘E | Point the other pane to the same folder |
 | ⌘1 / ⌘2 | Focus left / right pane |
@@ -92,6 +93,7 @@ Sadece Xcode Command Line Tools yeterli.
 | F8 veya ⌘⌫ | Çöp Sepeti'ne taşı |
 | ⌘C / ⌘V | Dosya kopyala / yapıştır (Finder ile uyumlu) |
 | ⌘⇧. | Gizli dosyaları göster/gizle |
+| **⌘D** | Aktif paneldeki klasör için boyut panosu (en büyük öğeler, 5 GB+ dosyalar, Application Support, Android imajları) |
 | ⌘U | Panelleri değiştir |
 | ⌘E | Karşı paneli aynı klasöre getir |
 | ⌘1 / ⌘2 | Sol / sağ panele odaklan |

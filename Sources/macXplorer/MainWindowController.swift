@@ -253,6 +253,31 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, PanelHos
 
     @objc func openSelection(_ sender: Any?) { current.openSelection() }
 
+    // MARK: - Dashboard
+
+    private var dashboard: DashboardWindowController?
+
+    /// ⌘D: disk usage dashboard for the active panel's folder only.
+    @objc func showDashboard(_ sender: Any?) {
+        let d = dashboard ?? DashboardWindowController(root: current.currentURL)
+        dashboard = d
+        d.onReveal = { [weak self] url in self?.reveal(url) }
+        d.show(root: current.currentURL)
+    }
+
+    /// Shows `url` in the active panel: folders are entered, files are selected in their parent.
+    private func reveal(_ url: URL) {
+        let panel = current
+        var isDir: ObjCBool = false
+        if FileManager.default.fileExists(atPath: url.path, isDirectory: &isDir), isDir.boolValue {
+            panel.navigate(to: url)
+        } else {
+            panel.navigate(to: url.deletingLastPathComponent(), selecting: url.lastPathComponent)
+        }
+        window?.makeKeyAndOrderFront(nil)
+        window?.makeFirstResponder(panel.tableView)
+    }
+
     // MARK: - View / navigation
 
     @objc func toggleHidden(_ sender: Any?) {

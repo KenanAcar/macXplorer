@@ -14,6 +14,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
 
+    // MARK: - About
+
+    @objc func showAbout(_ sender: Any?) {
+        let para = NSMutableParagraphStyle()
+        para.alignment = .center
+        let font = NSFont.systemFont(ofSize: NSFont.smallSystemFontSize)
+        let credits = NSMutableAttributedString(
+            string: "Kenan Acar\n",
+            attributes: [.font: font, .foregroundColor: NSColor.labelColor, .paragraphStyle: para])
+        credits.append(NSAttributedString(
+            string: "github.com/KenanAcar",
+            attributes: [.font: font, .paragraphStyle: para,
+                         .link: URL(string: "https://github.com/KenanAcar")!]))
+        NSApp.orderFrontStandardAboutPanel(options: [
+            .credits: credits,
+            NSApplication.AboutPanelOptionKey(rawValue: "Copyright"): "© 2026 Kenan Acar",
+        ])
+        NSApp.activate(ignoringOtherApps: true)
+    }
+
     // MARK: - Menu
 
     private func fkey(_ code: Int) -> String { String(Character(UnicodeScalar(code)!)) }
@@ -37,7 +57,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let main = NSMenu()
 
         main.addItem(menu("macXplorer", [
-            item("macXplorer Hakkında", #selector(NSApplication.orderFrontStandardAboutPanel(_:))),
+            item("macXplorer Hakkında", #selector(showAbout(_:))),
             .separator(),
             item("macXplorer'ı Gizle", #selector(NSApplication.hide(_:)), "h", [.command, .shift]),
             item("Diğerlerini Gizle", #selector(NSApplication.hideOtherApplications(_:)), "h", [.command, .option]),
@@ -76,6 +96,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         main.addItem(menu("Görünüm", [
             item("Gizli Dosyaları Göster", #selector(MainWindowController.toggleHidden(_:)), ".", [.command, .shift]),
             item("Yenile", #selector(MainWindowController.refresh(_:)), "r", [.control]),
+            .separator(),
+            item("Boyut Panosu", #selector(MainWindowController.showDashboard(_:)), "d"),
             .separator(),
             item("Panelleri Değiştir", #selector(MainWindowController.swapPanels(_:)), "u"),
             item("Karşı Paneli Eşitle", #selector(MainWindowController.equalizePanels(_:)), "e"),
