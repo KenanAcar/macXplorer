@@ -13,11 +13,22 @@ A Total Commander-style, dual-pane file manager for macOS (Swift + AppKit, no de
 ### Build
 
 ```bash
-./build.sh            # creates build/macXplorer.app
-./build.sh --install  # also copies it to /Applications
+./build.sh              # creates build/macXplorer.app for this Mac's architecture (detected automatically)
+./build.sh --universal  # one app for both Apple Silicon and Intel
+./build.sh --install    # also copies it to /Applications (can be combined with --universal)
 ```
 
 Xcode Command Line Tools are all you need.
+
+### Download
+
+A prebuilt app is available on the [Releases](https://github.com/KenanAcar/macXplorer/releases) page. It is not signed with an Apple Developer ID, so macOS will block it on first launch. Right-click → Open, or run:
+
+```bash
+xattr -dr com.apple.quarantine /Applications/macXplorer.app
+```
+
+> **Note:** By default `build.sh` detects the Mac's architecture and builds for it; `--universal` adds Intel as well. The app has been tested only on Apple Silicon; it has not been run on Intel Macs. If you can, download it, test it, fix what breaks and open a PR. Contributions are welcome!
 
 ### Shortcuts
 
@@ -75,11 +86,22 @@ Total Commander tarzı, çift panelli macOS dosya yöneticisi (Swift + AppKit, b
 ### Derleme
 
 ```bash
-./build.sh            # build/macXplorer.app oluşturur
-./build.sh --install  # ayrıca /Applications'a kopyalar
+./build.sh              # bu Mac'in mimarisi için build/macXplorer.app oluşturur (otomatik algılanır)
+./build.sh --universal  # Apple Silicon ve Intel'de çalışan tek uygulama
+./build.sh --install    # ayrıca /Applications'a kopyalar (--universal ile birlikte kullanılabilir)
 ```
 
 Sadece Xcode Command Line Tools yeterli.
+
+### İndirme
+
+Derlenmiş uygulama [Releases](https://github.com/KenanAcar/macXplorer/releases) sayfasında. Apple Developer ID ile imzalı olmadığı için macOS ilk açılışta engeller. Sağ tık → Aç deyin ya da şunu çalıştırın:
+
+```bash
+xattr -dr com.apple.quarantine /Applications/macXplorer.app
+```
+
+> **Not:** `build.sh` varsayılan olarak Mac'in mimarisini algılayıp ona göre derler; `--universal` Intel'i de ekler. Uygulama yalnızca Apple Silicon'da test edildi; Intel Mac'lerde çalıştırılmadı. İmkânınız varsa indirip test edin, bozulan yeri düzeltip PR açın, birlikte geliştirelim!
 
 ### Kısayollar
 
