@@ -262,7 +262,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, PanelHos
         let d = dashboard ?? DashboardWindowController(root: current.currentURL)
         dashboard = d
         d.onReveal = { [weak self] url in self?.reveal(url) }
-        d.show(root: current.currentURL)
+        d.show(root: current.currentURL, over: window)
     }
 
     /// Shows `url` in the active panel: folders are entered, files are selected in their parent.

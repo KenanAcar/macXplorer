@@ -114,16 +114,34 @@ final class DashboardWindowController: NSWindowController, NSWindowDelegate {
 
     // MARK: - Scanning
 
-    func show(root: URL) {
+    func show(root: URL, over parent: NSWindow?) {
         self.root = root.standardizedFileURL
+        if let window, !window.isVisible, let parent { place(window, over: parent) }
         showWindow(nil)
         window?.makeKeyAndOrderFront(nil)
         scan()
     }
 
+    /// Centers the dashboard over the main window, on whichever screen that window is on
+    /// (the autosaved frame would otherwise always reopen it on the screen it was last on).
+    private func place(_ window: NSWindow, over parent: NSWindow) {
+        guard let visible = (parent.screen ?? NSScreen.main)?.visibleFrame else { return }
+        var frame = window.frame
+        frame.size.width = min(frame.width, visible.width)
+        frame.size.height = min(frame.height, visible.height)
+        frame.origin.x = parent.frame.midX - frame.width / 2
+        frame.origin.y = parent.frame.midY - frame.height / 2
+        frame.origin.x = min(max(frame.minX, visible.minX), visible.maxX - frame.width)
+        frame.origin.y = min(max(frame.minY, visible.minY), visible.maxY - frame.height)
+        window.setFrame(frame, display: false)
+    }
+
     @objc func refresh(_ sender: Any?) { scan() }
 
     func windowWillClose(_ notification: Notification) { cancel() }
+
+    /// Esc closes the dashboard.
+    override func cancelOperation(_ sender: Any?) { window?.performClose(sender) }
 
     private func cancel() {
         generation += 1
