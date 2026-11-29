@@ -151,7 +151,6 @@ final class PanelViewController: NSViewController, NSTableViewDataSource, NSTabl
         placesButton.translatesAutoresizingMaskIntoConstraints = false
         placesButton.bezelStyle = .rounded
         placesButton.refusesFirstResponder = true
-        placesButton.toolTip = "Konumlar ve diskler"
         placesButton.menu?.delegate = self
         placesButton.addItem(withTitle: "")
         placesButton.item(at: 0)?.image = NSImage(systemSymbolName: "externaldrive", accessibilityDescription: "Konumlar")
@@ -167,15 +166,13 @@ final class PanelViewController: NSViewController, NSTableViewDataSource, NSTabl
         header.addSubview(pathField)
 
         // Table
-        let cols: [(NSUserInterfaceItemIdentifier, String, CGFloat)] = [
-            (.name, "Ad", 320), (.size, "Boyut", 90), (.date, "Tarih", 130),
-        ]
-        for (id, title, width) in cols {
+        let cols: [(NSUserInterfaceItemIdentifier, CGFloat)] = [(.name, 320), (.size, 90), (.date, 130)]
+        for (id, width) in cols {
             let c = NSTableColumn(identifier: id)
-            c.title = title
             c.width = width
             c.minWidth = 50
-            c.sortDescriptorPrototype = NSSortDescriptor(key: id.rawValue, ascending: true)
+            // Size sorts largest-first on the first click, like Finder.
+            c.sortDescriptorPrototype = NSSortDescriptor(key: id.rawValue, ascending: id != .size)
             if id == .size { c.headerCell.alignment = .right }
             tableView.addTableColumn(c)
         }
@@ -250,6 +247,7 @@ final class PanelViewController: NSViewController, NSTableViewDataSource, NSTabl
 
     override func viewDidLoad() {
         super.viewDidLoad()
+        applyLanguage()
         if !navigate(to: currentURL) {
             navigate(to: FileManager.default.homeDirectoryForCurrentUser)
         }
@@ -332,11 +330,22 @@ final class PanelViewController: NSViewController, NSTableViewDataSource, NSTabl
 
     private func sort(_ list: [FileItem]) -> [FileItem] {
         let key = sortKey, asc = ascending
+        if key == "size" {
+            // Like Finder: items without a size ("--", i.e. folders/packages) count as the smallest,
+            // so descending puts files largest-first with folders below; folders stay A→Z either way.
+            return list.sorted { a, b in
+                switch (a.size, b.size) {
+                case let (x?, y?) where x != y: return asc ? x < y : x > y
+                case (nil, _?): return asc
+                case (_?, nil): return !asc
+                default: return a.name.localizedStandardCompare(b.name) == .orderedAscending
+                }
+            }
+        }
         return list.sorted { a, b in
             if a.isDirectory != b.isDirectory { return a.isDirectory }
             var r: ComparisonResult
             switch key {
-            case "size": r = cmp(a.size ?? -1, b.size ?? -1)
             case "date": r = cmp(a.modified ?? .distantPast, b.modified ?? .distantPast)
             default: r = .orderedSame
             }
@@ -386,16 +395,29 @@ final class PanelViewController: NSViewController, NSTableViewDataSource, NSTabl
         return r >= 0 && r < items.count ? items[r] : nil
     }
 
+    /// Re-applies every visible text in the current language (called on load and on language change).
+    func applyLanguage() {
+        placesButton.toolTip = L("Places and disks", "Konumlar ve diskler")
+        let titles: [NSUserInterfaceItemIdentifier: String] = [
+            .name: L("Name", "Ad"), .size: L("Size", "Boyut"), .date: L("Date", "Tarih"),
+        ]
+        for (id, title) in titles { tableView.tableColumn(withIdentifier: id)?.title = title }
+        tableView.headerView?.needsDisplay = true
+        guard isViewLoaded, !items.isEmpty else { return }
+        tableView.reloadData()   // keeps the selection; refreshes "<DIR>" cells
+        updateStatus()
+    }
+
     private func updateStatus() {
         let dirs = items.filter { $0.isDirectory && !$0.isParent }.count
         let files = items.filter { !$0.isDirectory }.count
-        var s = "\(dirs) klasör, \(files) dosya"
+        var s = L("\(dirs) folders, \(files) files", "\(dirs) klasör, \(files) dosya")
         let sel = selectedItems
         if !sel.isEmpty {
             let total = sel.compactMap(\.size).reduce(0, +)
-            s += "  ·  Seçili: \(sel.count) (\(Fmt.size(total)))"
+            s += L("  ·  Selected: ", "  ·  Seçili: ") + "\(sel.count) (\(Fmt.size(total)))"
         }
-        if let freeSpace { s += "  ·  Boş: \(Fmt.size(freeSpace))" }
+        if let freeSpace { s += L("  ·  Free: ", "  ·  Boş: ") + Fmt.size(freeSpace) }
         statusLabel.stringValue = s
     }
 
@@ -469,18 +491,18 @@ final class PanelViewController: NSViewController, NSTableViewDataSource, NSTabl
         let fm = FileManager.default
         let home = fm.homeDirectoryForCurrentUser
         var places: [(String, URL)] = [
-            ("Ana Klasör", home),
-            ("Masaüstü", home.appendingPathComponent("Desktop")),
-            ("Belgeler", home.appendingPathComponent("Documents")),
-            ("İndirilenler", home.appendingPathComponent("Downloads")),
-            ("Uygulamalar", URL(fileURLWithPath: "/Applications")),
+            (L("Home", "Ana Klasör"), home),
+            (L("Desktop", "Masaüstü"), home.appendingPathComponent("Desktop")),
+            (L("Documents", "Belgeler"), home.appendingPathComponent("Documents")),
+            (L("Downloads", "İndirilenler"), home.appendingPathComponent("Downloads")),
+            (L("Applications", "Uygulamalar"), URL(fileURLWithPath: "/Applications")),
         ]
         let icloud = home.appendingPathComponent("Library/Mobile Documents/com~apple~CloudDocs")
         if pathExists(icloud) { places.append(("iCloud Drive", icloud)) }
         for (name, url) in places { menu.addItem(placeItem(name, url)) }
 
         menu.addItem(.separator())
-        menu.addItem(placeItem("/ (Kök)", URL(fileURLWithPath: "/")))
+        menu.addItem(placeItem(L("/ (Root)", "/ (Kök)"), URL(fileURLWithPath: "/")))
         let vols = fm.mountedVolumeURLs(includingResourceValuesForKeys: [.volumeLocalizedNameKey],
                                         options: [.skipHiddenVolumes]) ?? []
         for v in vols where v.path != "/" {
@@ -513,7 +535,7 @@ final class PanelViewController: NSViewController, NSTableViewDataSource, NSTabl
             cell.imageView?.image = item.icon
             cell.textField?.textColor = item.isHidden ? .secondaryLabelColor : .labelColor
         case .size:
-            cell.textField?.stringValue = item.isDirectory ? "<KLASÖR>" : Fmt.size(item.size ?? 0)
+            cell.textField?.stringValue = item.size.map(Fmt.size) ?? "--"
             cell.textField?.textColor = item.isDirectory ? .tertiaryLabelColor : .secondaryLabelColor
         case .date:
             cell.textField?.stringValue = item.modified.map { Fmt.date.string(from: $0) } ?? ""

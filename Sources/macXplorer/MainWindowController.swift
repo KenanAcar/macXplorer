@@ -4,6 +4,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, PanelHos
     let left: PanelViewController
     let right: PanelViewController
     private let split = NSSplitView()
+    private var barButtons: [(NSButton, LocalizedText)] = []
     private(set) weak var active: PanelViewController?
 
     private var other: PanelViewController { active === right ? left : right }
@@ -46,6 +47,14 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, PanelHos
         split.setPosition(split.bounds.width / 2, ofDividerAt: 0)
         window.makeFirstResponder(left.tableView)
         panelDidBecomeActive(left)
+        NotificationCenter.default.addObserver(self, selector: #selector(languageDidChange),
+                                               name: .languageDidChange, object: nil)
+    }
+
+    @objc private func languageDidChange() {
+        barButtons.forEach { $0.0.title = $0.1() }
+        left.applyLanguage()
+        right.applyLanguage()
     }
 
     required init?(coder: NSCoder) { fatalError("not supported") }
@@ -59,21 +68,22 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, PanelHos
         split.addArrangedSubview(right.view)
         content.addSubview(split)
 
-        let buttons: [(String, Selector)] = [
-            ("F2 Ad Değiştir", #selector(renameSelected(_:))),
-            ("⌘T Terminal", #selector(openTerminal(_:))),
-            ("F5 Kopyala", #selector(copyToOther(_:))),
-            ("F6 Taşı", #selector(moveToOther(_:))),
-            ("F7 Yeni Klasör", #selector(newFolder(_:))),
-            ("F8 Sil", #selector(trashSelected(_:))),
+        let buttons: [(LocalizedText, Selector)] = [
+            ({ L("F2 Rename", "F2 Ad Değiştir") }, #selector(renameSelected(_:))),
+            ({ "⌘T Terminal" }, #selector(openTerminal(_:))),
+            ({ L("F5 Copy", "F5 Kopyala") }, #selector(copyToOther(_:))),
+            ({ L("F6 Move", "F6 Taşı") }, #selector(moveToOther(_:))),
+            ({ L("F7 New Folder", "F7 Yeni Klasör") }, #selector(newFolder(_:))),
+            ({ L("F8 Delete", "F8 Sil") }, #selector(trashSelected(_:))),
         ]
-        let bar = NSStackView(views: buttons.map { title, sel in
-            let b = NSButton(title: title, target: self, action: sel)
+        barButtons = buttons.map { title, sel in
+            let b = NSButton(title: title(), target: self, action: sel)
             b.bezelStyle = .rounded
             b.refusesFirstResponder = true
             b.font = .systemFont(ofSize: 12)
-            return b
-        })
+            return (b, title)
+        }
+        let bar = NSStackView(views: barButtons.map(\.0))
         bar.orientation = .horizontal
         bar.distribution = .fillEqually
         bar.spacing = 6
@@ -123,12 +133,14 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, PanelHos
         for src in sources {
             let parent = src.deletingLastPathComponent().resolvingSymlinksInPath().standardizedFileURL.path
             if parent == destPath {
-                alert("Kaynak ve hedef klasör aynı.", "“\(src.lastPathComponent)” zaten \(dest.path) içinde.")
+                alert(L("Source and destination are the same folder.", "Kaynak ve hedef klasör aynı."),
+                      L("“\(src.lastPathComponent)” is already in \(dest.path).", "“\(src.lastPathComponent)” zaten \(dest.path) içinde."))
                 return
             }
             let srcPath = (parent as NSString).appendingPathComponent(src.lastPathComponent)
             if destPath == srcPath || destPath.hasPrefix(srcPath + "/") {
-                alert("Bir klasör kendi içine \(move ? "taşınamaz" : "kopyalanamaz").", srcPath)
+                alert(L("A folder can't be \(move ? "moved" : "copied") into itself.",
+                        "Bir klasör kendi içine \(move ? "taşınamaz" : "kopyalanamaz")."), srcPath)
                 return
             }
         }
@@ -138,12 +150,13 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, PanelHos
         if !conflicts.isEmpty {
             let a = NSAlert()
             a.messageText = conflicts.count == 1
-                ? "“\(conflicts[0].lastPathComponent)” hedefte zaten var."
-                : "\(conflicts.count) öğe hedefte zaten var."
-            a.informativeText = "Klasörler birleştirilir; aynı isimli dosyalar için ne yapılsın?"
-            a.addButton(withTitle: "Üzerine Yaz")
-            a.addButton(withTitle: "Atla")
-            a.addButton(withTitle: "İptal")
+                ? L("“\(conflicts[0].lastPathComponent)” already exists at the destination.", "“\(conflicts[0].lastPathComponent)” hedefte zaten var.")
+                : L("\(conflicts.count) items already exist at the destination.", "\(conflicts.count) öğe hedefte zaten var.")
+            a.informativeText = L("Folders will be merged. What should happen to files with the same name?",
+                                "Klasörler birleştirilir; aynı isimli dosyalar için ne yapılsın?")
+            a.addButton(withTitle: L("Replace", "Üzerine Yaz"))
+            a.addButton(withTitle: L("Skip", "Atla"))
+            a.addButton(withTitle: L("Cancel", "İptal"))
             switch a.runModal() {
             case .alertFirstButtonReturn: policy = .overwrite
             case .alertSecondButtonReturn: policy = .skip
@@ -152,7 +165,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, PanelHos
         }
 
         let token = CancelToken()
-        let sheet = ProgressSheet(title: "\(sources.count) öğe \(move ? "taşınıyor" : "kopyalanıyor") → \(dest.path)") {
+        let sheet = ProgressSheet(title: L("\(move ? "Moving" : "Copying") \(sources.count) items → \(dest.path)",
+                                            "\(sources.count) öğe \(move ? "taşınıyor" : "kopyalanıyor") → \(dest.path)")) {
             token.cancel()
         }
         var finished = false
@@ -177,8 +191,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, PanelHos
                 self?.right.reload()
                 if !errors.isEmpty {
                     let shown = errors.prefix(8).joined(separator: "\n")
-                    let more = errors.count > 8 ? "\n… ve \(errors.count - 8) hata daha" : ""
-                    self?.alert("İşlem sırasında \(errors.count) hata oluştu.", shown + more)
+                    let more = errors.count > 8 ? L("\n… and \(errors.count - 8) more errors", "\n… ve \(errors.count - 8) hata daha") : ""
+                    self?.alert(L("\(errors.count) errors occurred during the operation.", "İşlem sırasında \(errors.count) hata oluştu."), shown + more)
                 }
             }
         }
@@ -191,10 +205,10 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, PanelHos
         guard !urls.isEmpty, let window else { NSSound.beep(); return }
         let a = NSAlert()
         a.messageText = urls.count == 1
-            ? "“\(urls[0].lastPathComponent)” Çöp Sepeti'ne taşınsın mı?"
-            : "\(urls.count) öğe Çöp Sepeti'ne taşınsın mı?"
-        a.addButton(withTitle: "Çöpe Taşı")
-        a.addButton(withTitle: "İptal")
+            ? L("Move “\(urls[0].lastPathComponent)” to the Trash?", "“\(urls[0].lastPathComponent)” Çöp Sepeti'ne taşınsın mı?")
+            : L("Move \(urls.count) items to the Trash?", "\(urls.count) öğe Çöp Sepeti'ne taşınsın mı?")
+        a.addButton(withTitle: L("Move to Trash", "Çöpe Taşı"))
+        a.addButton(withTitle: L("Cancel", "İptal"))
         let panel = current
         a.beginSheetModal(for: window) { resp in
             guard resp == .alertFirstButtonReturn else { return }
@@ -209,7 +223,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, PanelHos
 
     @objc func newFolder(_ sender: Any?) {
         let panel = current
-        guard let name = prompt("Yeni Klasör", "Klasör adı:", "Yeni Klasör"), !name.isEmpty else { return }
+        guard let name = prompt(L("New Folder", "Yeni Klasör"), L("Folder name:", "Klasör adı:"), L("New Folder", "Yeni Klasör")), !name.isEmpty else { return }
         do {
             try FileManager.default.createDirectory(at: panel.currentURL.appendingPathComponent(name),
                                                     withIntermediateDirectories: true)
@@ -221,7 +235,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, PanelHos
         let panel = current
         guard let item = panel.focusedItem, !item.isParent else { NSSound.beep(); return }
         let base = (item.name as NSString).deletingPathExtension
-        guard let newName = prompt("Yeniden Adlandır", "Yeni ad:", item.name, selectLength: base.utf16.count),
+        guard let newName = prompt(L("Rename", "Yeniden Adlandır"), L("New name:", "Yeni ad:"), item.name, selectLength: base.utf16.count),
               !newName.isEmpty, newName != item.name else { return }
         do {
             try FileManager.default.moveItem(at: item.url,
@@ -235,7 +249,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, PanelHos
         let id = UserDefaults.standard.string(forKey: "terminalBundleID") ?? "com.apple.Terminal"
         guard let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id)
                 ?? NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.Terminal") else {
-            alert("Terminal uygulaması bulunamadı.", id)
+            alert(L("Terminal app not found.", "Terminal uygulaması bulunamadı."), id)
             return
         }
         let config = NSWorkspace.OpenConfiguration()
@@ -318,8 +332,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, PanelHos
         let a = NSAlert()
         a.messageText = title
         a.informativeText = message
-        a.addButton(withTitle: "Tamam")
-        a.addButton(withTitle: "İptal")
+        a.addButton(withTitle: L("OK", "Tamam"))
+        a.addButton(withTitle: L("Cancel", "İptal"))
         let field = NSTextField(string: value)
         field.frame = NSRect(x: 0, y: 0, width: 320, height: 24)
         a.accessoryView = field

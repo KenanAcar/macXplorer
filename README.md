@@ -54,6 +54,10 @@ You can type a path into the path bar and press Enter (`~` is supported).
 defaults write app.macxplorer terminalBundleID com.googlecode.iterm2
 ```
 
+### Language
+
+The interface is available in English (default) and Turkish. Switch it from **macXplorer → Language**; the change applies instantly.
+
 ### License
 
 [MIT](LICENSE) — copy it, change it, sell it, do whatever you like. The only condition: keep the license and copyright notice with the code.
@@ -111,6 +115,10 @@ Yol çubuğuna elle yol yazıp Enter'a basabilirsiniz (`~` desteklenir).
 ```bash
 defaults write app.macxplorer terminalBundleID com.googlecode.iterm2
 ```
+
+### Dil
+
+Arayüz İngilizce (varsayılan) ve Türkçe olarak kullanılabilir. **macXplorer → Dil** menüsünden değiştirin; değişiklik anında uygulanır.
 
 ### Lisans
 

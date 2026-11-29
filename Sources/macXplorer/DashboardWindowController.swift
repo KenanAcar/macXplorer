@@ -15,10 +15,10 @@ final class DashboardWindowController: NSWindowController, NSWindowDelegate {
 
         var title: String {
             switch self {
-            case .folders: return "En Büyük Öğeler"
-            case .bigFiles: return "5 GB'tan Büyük Dosyalar"
+            case .folders: return L("Largest Items", "En Büyük Öğeler")
+            case .bigFiles: return L("Files Over 5 GB", "5 GB'tan Büyük Dosyalar")
             case .appSupport: return "Application Support"
-            case .android: return "Android İmajları"
+            case .android: return L("Android Images", "Android İmajları")
             }
         }
     }
@@ -37,13 +37,15 @@ final class DashboardWindowController: NSWindowController, NSWindowDelegate {
     private let spinner = NSProgressIndicator()
     private let tabView = NSTabView()
     private var tables: [Section: DashboardTable] = [:]
+    private var counts: [Section: Int] = [:]
+    private var refreshButton: NSButton?
+    private var status: LocalizedText = { "" }
 
     init(root: URL) {
         self.root = root
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 820, height: 560),
                               styleMask: [.titled, .closable, .miniaturizable, .resizable],
                               backing: .buffered, defer: false)
-        window.title = "Boyut Panosu"
         window.minSize = NSSize(width: 520, height: 320)
         super.init(window: window)
         window.delegate = self
@@ -51,6 +53,21 @@ final class DashboardWindowController: NSWindowController, NSWindowDelegate {
         buildContent(in: window)
         window.center()
         window.setFrameAutosaveName("DashboardWindow")
+        applyLanguage()
+        NotificationCenter.default.addObserver(self, selector: #selector(applyLanguage),
+                                               name: .languageDidChange, object: nil)
+    }
+
+    /// Re-applies every text in the current language.
+    @objc private func applyLanguage() {
+        let name = root.lastPathComponent.isEmpty ? "/" : root.lastPathComponent
+        window?.title = L("Size Dashboard", "Boyut Panosu") + " — " + name
+        refreshButton?.title = L("Refresh", "Yenile")
+        for section in Section.allCases {
+            updateTabLabel(section)
+            tables[section]?.applyLanguage()
+        }
+        statusLabel.stringValue = status()
     }
 
     required init?(coder: NSCoder) { fatalError("not supported") }
@@ -68,10 +85,11 @@ final class DashboardWindowController: NSWindowController, NSWindowDelegate {
         spinner.controlSize = .small
         spinner.isDisplayedWhenStopped = false
 
-        let refresh = NSButton(title: "Yenile", target: self, action: #selector(refresh(_:)))
+        let refresh = NSButton(title: L("Refresh", "Yenile"), target: self, action: #selector(refresh(_:)))
         refresh.bezelStyle = .rounded
         refresh.keyEquivalent = "r"
         refresh.keyEquivalentModifierMask = .command
+        refreshButton = refresh
 
         let top = NSStackView(views: [headerLabel, spinner, refresh])
         top.orientation = .horizontal
@@ -158,21 +176,22 @@ final class DashboardWindowController: NSWindowController, NSWindowDelegate {
         let gen = generation
         let root = self.root
         headerLabel.stringValue = root.path
-        window?.title = "Boyut Panosu — \(root.lastPathComponent.isEmpty ? "/" : root.lastPathComponent)"
-        statusLabel.stringValue = "Taranıyor…"
+        counts.removeAll()
+        status = { L("Scanning…", "Taranıyor…") }
+        applyLanguage()
         spinner.startAnimation(nil)
         pending = Section.allCases.count
 
         for section in Section.allCases {
-            tables[section]?.show(entries: [], message: "Taranıyor…")
-            updateTabLabel(section, count: nil)
+            tables[section]?.show(entries: [], message: { L("Scanning…", "Taranıyor…") })
             DispatchQueue.global(qos: .userInitiated).async { [weak self] in
                 guard let self else { return }
                 let result = self.compute(section, root: root)
                 DispatchQueue.main.async {
                     guard gen == self.generation else { return }
                     self.tables[section]?.show(entries: result.entries, message: result.message)
-                    self.updateTabLabel(section, count: result.message == nil ? result.entries.count : nil)
+                    if result.message == nil { self.counts[section] = result.entries.count }
+                    self.updateTabLabel(section)
                     self.pending -= 1
                     if self.pending == 0 { self.finish() }
                 }
@@ -186,15 +205,20 @@ final class DashboardWindowController: NSWindowController, NSWindowDelegate {
             .reduce(Int64(0)) { $0 + $1.bytes } ?? 0
         let df = DateFormatter()
         df.timeStyle = .medium
-        statusLabel.stringValue = "Toplam: \(formatBytes(total)) · Son tarama: \(df.string(from: Date())) · Çift tık: panelde göster"
+        let time = df.string(from: Date())
+        status = {
+            L("Total: \(formatBytes(total)) · Last scan: \(time) · Double-click: show in pane",
+              "Toplam: \(formatBytes(total)) · Son tarama: \(time) · Çift tık: panelde göster")
+        }
+        statusLabel.stringValue = status()
     }
 
-    private func updateTabLabel(_ section: Section, count: Int?) {
+    private func updateTabLabel(_ section: Section) {
         guard let item = tabView.tabViewItems.first(where: { ($0.identifier as? Int) == section.rawValue }) else { return }
-        item.label = count.map { "\(section.title) (\($0))" } ?? section.title
+        item.label = counts[section].map { "\(section.title) (\($0))" } ?? section.title
     }
 
-    private func compute(_ section: Section, root: URL) -> (entries: [Entry], message: String?) {
+    private func compute(_ section: Section, root: URL) -> (entries: [Entry], message: LocalizedText?) {
         switch section {
         case .folders:
             // report.sh: du -sh ~/* ~/Library/* | sort -hr | head -30
@@ -202,21 +226,21 @@ final class DashboardWindowController: NSWindowController, NSWindowDelegate {
             let library = root.appendingPathComponent("Library")
             if isDirectory(library) { paths += children(of: library) }
             let entries = Array(du(paths, root: root).prefix(30))
-            return (entries, entries.isEmpty ? "Bu klasör boş." : nil)
+            return (entries, entries.isEmpty ? { L("This folder is empty.", "Bu klasör boş.") } : nil)
 
         case .bigFiles:
             // bigger_than_5G.sh: find ~ -type f -size +5G | sort -hr | head -30
             let entries = Array(bigFiles(in: root, root: root).prefix(30))
-            return (entries, entries.isEmpty ? "Bu klasörde 5 GB'tan büyük dosya yok." : nil)
+            return (entries, entries.isEmpty ? { L("No files over 5 GB in this folder.", "Bu klasörde 5 GB'tan büyük dosya yok.") } : nil)
 
         case .appSupport:
             // app_support.sh: du -sh ~/Library/Application\ Support/* | sort -hr | head -40
             guard let dir = locate(in: root, candidates: ["Library/Application Support", "Application Support"],
                                    selfName: "Application Support") else {
-                return ([], "Bu klasörde Application Support klasörü yok.")
+                return ([], { L("No Application Support folder in this folder.", "Bu klasörde Application Support klasörü yok.") })
             }
             let entries = Array(du(children(of: dir), root: root).prefix(40))
-            return (entries, entries.isEmpty ? "Application Support boş." : nil)
+            return (entries, entries.isEmpty ? { L("Application Support is empty.", "Application Support boş.") } : nil)
 
         case .android:
             // android_images.sh: du -sh ~/Library/Android/sdk/system-images/*/*/* | sort -hr
@@ -224,12 +248,12 @@ final class DashboardWindowController: NSWindowController, NSWindowDelegate {
                                    candidates: ["Library/Android/sdk/system-images", "Android/sdk/system-images",
                                                 "sdk/system-images", "system-images"],
                                    selfName: "system-images") else {
-                return ([], "Bu klasörde Android system-images yok.")
+                return ([], { L("No Android system-images in this folder.", "Bu klasörde Android system-images yok.") })
             }
             var level = [dir]
             for _ in 0..<3 { level = level.flatMap { children(of: $0).filter(isDirectory) } }
             let entries = du(level, root: root)
-            return (entries, entries.isEmpty ? "Android imajı bulunamadı." : nil)
+            return (entries, entries.isEmpty ? { L("No Android images found.", "Android imajı bulunamadı.") } : nil)
         }
     }
 
@@ -303,6 +327,7 @@ private final class DashboardTable: NSView, NSTableViewDataSource, NSTableViewDe
 
     private let tableView = NSTableView()
     private let messageLabel = NSTextField(labelWithString: "")
+    private var message: LocalizedText?
     private var maxBytes: Int64 = 1
 
     override init(frame: NSRect) {
@@ -312,9 +337,8 @@ private final class DashboardTable: NSView, NSTableViewDataSource, NSTableViewDe
         scroll.documentView = tableView
         scroll.translatesAutoresizingMaskIntoConstraints = false
 
-        for (id, title, width) in [("size", "Boyut", 90.0), ("bar", "", 160.0), ("path", "Yol", 420.0)] {
+        for (id, width) in [("size", 90.0), ("bar", 160.0), ("path", 420.0)] {
             let col = NSTableColumn(identifier: NSUserInterfaceItemIdentifier(id))
-            col.title = title
             col.width = width
             if id != "path" { col.resizingMask = [] }
             tableView.addTableColumn(col)
@@ -345,12 +369,20 @@ private final class DashboardTable: NSView, NSTableViewDataSource, NSTableViewDe
 
     required init?(coder: NSCoder) { fatalError("not supported") }
 
-    func show(entries: [DashboardWindowController.Entry], message: String?) {
+    func show(entries: [DashboardWindowController.Entry], message: LocalizedText?) {
         self.entries = entries
+        self.message = message
         maxBytes = max(entries.map(\.bytes).max() ?? 1, 1)
-        messageLabel.stringValue = message ?? ""
         messageLabel.isHidden = message == nil
+        applyLanguage()
         tableView.reloadData()
+    }
+
+    func applyLanguage() {
+        tableView.tableColumn(withIdentifier: NSUserInterfaceItemIdentifier("size"))?.title = L("Size", "Boyut")
+        tableView.tableColumn(withIdentifier: NSUserInterfaceItemIdentifier("path"))?.title = L("Path", "Yol")
+        tableView.headerView?.needsDisplay = true
+        messageLabel.stringValue = message?() ?? ""
     }
 
     @objc private func doubleClicked(_ sender: Any?) {

@@ -51,7 +51,7 @@ struct FileItem {
         let i = NSWorkspace.shared.icon(for: .folder); i.size = NSSize(width: 16, height: 16); return i
     }()
     private static let upIcon: NSImage = {
-        NSImage(systemSymbolName: "arrow.turn.left.up", accessibilityDescription: "Üst klasör") ?? folderIcon
+        NSImage(systemSymbolName: "arrow.turn.left.up", accessibilityDescription: L("Enclosing folder", "Üst klasör")) ?? folderIcon
     }()
 
     var icon: NSImage {

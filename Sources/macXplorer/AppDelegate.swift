@@ -34,6 +34,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.activate(ignoringOtherApps: true)
     }
 
+    // MARK: - Language
+
+    @objc func chooseLanguage(_ sender: NSMenuItem) {
+        guard let raw = sender.representedObject as? String, let lang = Language(rawValue: raw),
+              lang != Language.current else { return }
+        Language.current = lang
+        NSApp.mainMenu = buildMenu()
+    }
+
+    private func languageMenu() -> NSMenuItem {
+        let items = Language.allCases.map { lang -> NSMenuItem in
+            let i = item(lang.displayName, #selector(chooseLanguage(_:)))
+            i.target = self
+            i.representedObject = lang.rawValue
+            i.state = lang == Language.current ? .on : .off
+            return i
+        }
+        return menu(L("Language", "Dil"), items)
+    }
+
     // MARK: - Menu
 
     private func fkey(_ code: Int) -> String { String(Character(UnicodeScalar(code)!)) }
@@ -57,62 +77,64 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let main = NSMenu()
 
         main.addItem(menu("macXplorer", [
-            item("macXplorer Hakkında", #selector(showAbout(_:))),
+            item(L("About macXplorer", "macXplorer Hakkında"), #selector(showAbout(_:))),
             .separator(),
-            item("macXplorer'ı Gizle", #selector(NSApplication.hide(_:)), "h", [.command, .shift]),
-            item("Diğerlerini Gizle", #selector(NSApplication.hideOtherApplications(_:)), "h", [.command, .option]),
+            languageMenu(),
             .separator(),
-            item("macXplorer'dan Çık", #selector(NSApplication.terminate(_:)), "q"),
+            item(L("Hide macXplorer", "macXplorer'ı Gizle"), #selector(NSApplication.hide(_:)), "h", [.command, .shift]),
+            item(L("Hide Others", "Diğerlerini Gizle"), #selector(NSApplication.hideOtherApplications(_:)), "h", [.command, .option]),
+            .separator(),
+            item(L("Quit macXplorer", "macXplorer'dan Çık"), #selector(NSApplication.terminate(_:)), "q"),
         ]))
 
-        main.addItem(menu("Dosya", [
-            item("Soldan Sağa Kopyala", #selector(MainWindowController.copyLeftToRight(_:)), "r"),
-            item("Sağdan Sola Kopyala", #selector(MainWindowController.copyRightToLeft(_:)), "l"),
+        main.addItem(menu(L("File", "Dosya"), [
+            item(L("Copy Left to Right", "Soldan Sağa Kopyala"), #selector(MainWindowController.copyLeftToRight(_:)), "r"),
+            item(L("Copy Right to Left", "Sağdan Sola Kopyala"), #selector(MainWindowController.copyRightToLeft(_:)), "l"),
             .separator(),
-            item("Karşı Panele Kopyala", #selector(MainWindowController.copyToOther(_:)), fkey(NSF5FunctionKey), []),
-            item("Karşı Panele Taşı", #selector(MainWindowController.moveToOther(_:)), fkey(NSF6FunctionKey), []),
-            item("Yeni Klasör", #selector(MainWindowController.newFolder(_:)), fkey(NSF7FunctionKey), []),
-            item("Yeniden Adlandır", #selector(MainWindowController.renameSelected(_:)), fkey(NSF2FunctionKey), []),
-            item("Çöp Sepetine Taşı", #selector(MainWindowController.trashSelected(_:)), fkey(NSF8FunctionKey), []),
-            item("Çöp Sepetine Taşı ", #selector(MainWindowController.trashSelected(_:)), "\u{8}"),
+            item(L("Copy to Other Pane", "Karşı Panele Kopyala"), #selector(MainWindowController.copyToOther(_:)), fkey(NSF5FunctionKey), []),
+            item(L("Move to Other Pane", "Karşı Panele Taşı"), #selector(MainWindowController.moveToOther(_:)), fkey(NSF6FunctionKey), []),
+            item(L("New Folder", "Yeni Klasör"), #selector(MainWindowController.newFolder(_:)), fkey(NSF7FunctionKey), []),
+            item(L("Rename", "Yeniden Adlandır"), #selector(MainWindowController.renameSelected(_:)), fkey(NSF2FunctionKey), []),
+            item(L("Move to Trash", "Çöp Sepetine Taşı"), #selector(MainWindowController.trashSelected(_:)), fkey(NSF8FunctionKey), []),
+            item(L("Move to Trash ", "Çöp Sepetine Taşı "), #selector(MainWindowController.trashSelected(_:)), "\u{8}"),
             .separator(),
-            item("Aç", #selector(MainWindowController.openSelection(_:)), "o"),
-            item("Burada Terminal Aç", #selector(MainWindowController.openTerminal(_:)), "t"),
-            item("Finder'da Göster", #selector(MainWindowController.revealInFinder(_:)), "r", [.command, .shift]),
+            item(L("Open", "Aç"), #selector(MainWindowController.openSelection(_:)), "o"),
+            item(L("Open Terminal Here", "Burada Terminal Aç"), #selector(MainWindowController.openTerminal(_:)), "t"),
+            item(L("Reveal in Finder", "Finder'da Göster"), #selector(MainWindowController.revealInFinder(_:)), "r", [.command, .shift]),
             .separator(),
-            item("Pencereyi Kapat", #selector(NSWindow.performClose(_:)), "w"),
+            item(L("Close Window", "Pencereyi Kapat"), #selector(NSWindow.performClose(_:)), "w"),
         ]))
 
-        main.addItem(menu("Düzen", [
-            item("Geri Al", Selector(("undo:")), "z"),
-            item("Yinele", Selector(("redo:")), "z", [.command, .shift]),
+        main.addItem(menu(L("Edit", "Düzen"), [
+            item(L("Undo", "Geri Al"), Selector(("undo:")), "z"),
+            item(L("Redo", "Yinele"), Selector(("redo:")), "z", [.command, .shift]),
             .separator(),
-            item("Kes", #selector(NSText.cut(_:)), "x"),
-            item("Kopyala", #selector(NSText.copy(_:)), "c"),
-            item("Yapıştır", #selector(NSText.paste(_:)), "v"),
-            item("Tümünü Seç", #selector(NSText.selectAll(_:)), "a"),
+            item(L("Cut", "Kes"), #selector(NSText.cut(_:)), "x"),
+            item(L("Copy", "Kopyala"), #selector(NSText.copy(_:)), "c"),
+            item(L("Paste", "Yapıştır"), #selector(NSText.paste(_:)), "v"),
+            item(L("Select All", "Tümünü Seç"), #selector(NSText.selectAll(_:)), "a"),
         ]))
 
-        main.addItem(menu("Görünüm", [
-            item("Gizli Dosyaları Göster", #selector(MainWindowController.toggleHidden(_:)), ".", [.command, .shift]),
-            item("Yenile", #selector(MainWindowController.refresh(_:)), "r", [.control]),
+        main.addItem(menu(L("View", "Görünüm"), [
+            item(L("Show Hidden Files", "Gizli Dosyaları Göster"), #selector(MainWindowController.toggleHidden(_:)), ".", [.command, .shift]),
+            item(L("Refresh", "Yenile"), #selector(MainWindowController.refresh(_:)), "r", [.control]),
             .separator(),
-            item("Boyut Panosu", #selector(MainWindowController.showDashboard(_:)), "d"),
+            item(L("Size Dashboard", "Boyut Panosu"), #selector(MainWindowController.showDashboard(_:)), "d"),
             .separator(),
-            item("Panelleri Değiştir", #selector(MainWindowController.swapPanels(_:)), "u"),
-            item("Karşı Paneli Eşitle", #selector(MainWindowController.equalizePanels(_:)), "e"),
-            item("Sol Panel", #selector(MainWindowController.focusLeft(_:)), "1"),
-            item("Sağ Panel", #selector(MainWindowController.focusRight(_:)), "2"),
+            item(L("Swap Panes", "Panelleri Değiştir"), #selector(MainWindowController.swapPanels(_:)), "u"),
+            item(L("Sync Other Pane", "Karşı Paneli Eşitle"), #selector(MainWindowController.equalizePanels(_:)), "e"),
+            item(L("Left Pane", "Sol Panel"), #selector(MainWindowController.focusLeft(_:)), "1"),
+            item(L("Right Pane", "Sağ Panel"), #selector(MainWindowController.focusRight(_:)), "2"),
         ]))
 
-        main.addItem(menu("Git", [
-            item("Üst Klasör", #selector(MainWindowController.goUp(_:)), fkey(NSUpArrowFunctionKey)),
-            item("Ana Klasör", #selector(MainWindowController.goHome(_:)), "h"),
+        main.addItem(menu(L("Go", "Git"), [
+            item(L("Enclosing Folder", "Üst Klasör"), #selector(MainWindowController.goUp(_:)), fkey(NSUpArrowFunctionKey)),
+            item(L("Home", "Ana Klasör"), #selector(MainWindowController.goHome(_:)), "h"),
         ]))
 
-        let windowMenu = menu("Pencere", [
-            item("Küçült", #selector(NSWindow.performMiniaturize(_:)), "m"),
-            item("Büyüt", #selector(NSWindow.performZoom(_:))),
+        let windowMenu = menu(L("Window", "Pencere"), [
+            item(L("Minimize", "Küçült"), #selector(NSWindow.performMiniaturize(_:)), "m"),
+            item(L("Zoom", "Büyüt"), #selector(NSWindow.performZoom(_:))),
         ])
         main.addItem(windowMenu)
         NSApp.windowsMenu = windowMenu.submenu

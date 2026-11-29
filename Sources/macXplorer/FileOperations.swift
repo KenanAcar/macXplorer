@@ -146,7 +146,7 @@ final class ProgressSheet: NSObject {
         bar.isIndeterminate = false
         bar.minValue = 0
         bar.maxValue = 1
-        let cancel = NSButton(title: "İptal", target: self, action: #selector(cancelPressed))
+        let cancel = NSButton(title: L("Cancel", "İptal"), target: self, action: #selector(cancelPressed))
         cancel.keyEquivalent = "\u{1b}"
 
         let stack = NSStackView(views: [titleLabel, label, bar, cancel])
@@ -169,7 +169,7 @@ final class ProgressSheet: NSObject {
     }
 
     @objc private func cancelPressed() {
-        label.stringValue = "İptal ediliyor…"
+        label.stringValue = L("Cancelling…", "İptal ediliyor…")
         onCancel()
     }
 }
