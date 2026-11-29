@@ -2,6 +2,8 @@
 
 [English](#english) · [Türkçe](#türkçe)
 
+![macXplorer](docs/screenshot.png)
+
 <a id="english"></a>
 
 ## English
